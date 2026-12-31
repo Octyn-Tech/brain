@@ -5,7 +5,6 @@ import {
 } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import {
-  AlertCircle,
   ArrowRight,
   Eye,
   EyeOff,
@@ -28,7 +27,6 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<"email" | "password" | "auth" | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -41,7 +39,6 @@ export default function Login() {
   }
 
   function clearErrors() {
-    if (error) setError(null);
     if (fieldError) setFieldError(null);
   }
 
@@ -50,22 +47,17 @@ export default function Login() {
     const trimmedEmail = email.trim();
 
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      const msg = "Enter a valid email address.";
       setFieldError("email");
-      setError(msg);
-      notify.error(msg);
+      notify.error("Enter a valid email address.");
       return;
     }
 
     if (!password) {
-      const msg = "Enter your password.";
       setFieldError("password");
-      setError(msg);
-      notify.error(msg);
+      notify.error("Enter your password.");
       return;
     }
 
-    setError(null);
     setFieldError(null);
     setSubmitting(true);
 
@@ -75,10 +67,11 @@ export default function Login() {
       notify.success("Signed in");
       navigate("/", { replace: true });
     } catch (err) {
-      const fallback = "Authentication failed. Check your credentials and try again.";
       setFieldError("auth");
-      setError(err instanceof Error ? err.message : fallback);
-      notify.error(err, fallback);
+      notify.error(
+        err,
+        "Authentication failed. Check your credentials and try again."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -220,17 +213,6 @@ export default function Login() {
               className="login-enter mt-9 space-y-5"
               style={{ animationDelay: "100ms" }}
             >
-              {error && (
-                <div
-                  role="alert"
-                  aria-live="polite"
-                  className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-red-500/[0.08] px-3.5 py-3 text-[13px] leading-snug text-red-200"
-                >
-                  <AlertCircle className="mt-[1px] size-4 shrink-0 text-red-400" />
-                  <span className="break-words">{error}</span>
-                </div>
-              )}
-
               <div className="space-y-2">
                 <Label
                   htmlFor="email"
