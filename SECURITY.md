@@ -2,20 +2,29 @@
 
 ## Supported Versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+Security updates are applied to the latest commit on the `main` branch.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+| Version | Supported |
+| ------- | --------- |
+| `main`  | Yes       |
 
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
+Please **do not** open a public GitHub issue for security vulnerabilities.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Instead, report vulnerabilities privately via **GitHub Security Advisories**:
+- https://github.com/Tushar-CodeSpace/brain/security/advisories/new
+
+Please include:
+- A clear description of the issue and its potential impact.
+- Steps to reproduce or a proof-of-concept.
+- Affected files, endpoints, or configuration.
+
+You can expect an initial acknowledgment within 72 hours and updates as the issue is triaged and patched.
+
+## Security Practices
+
+- Automated dependency monitoring via Dependabot (npm & GitHub Actions).
+- Continuous typechecking, production build verification, and `npm audit` checks in CI.
+- GitHub Secret Scanning and Push Protection enabled to prevent accidental credential leaks.
+- Never commit `.env` files, API keys, certificates, or runtime data to this repository.
