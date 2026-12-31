@@ -2,7 +2,9 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { Loader2, LogOut } from "lucide-react";
 import { BrainLogo } from "@/components/BrainLogo";
 import { Button } from "@/components/ui/button";
+import { Toaster } from "@/components/ui/sonner";
 import { useAuth } from "@/lib/auth";
+import { notify } from "@/lib/notify";
 import Login from "@/pages/Login";
 
 function ProtectedHome() {
@@ -20,11 +22,16 @@ function ProtectedHome() {
     return <Navigate to="/login" replace />;
   }
 
+  function handleLogout() {
+    logout();
+    notify.info("Signed out");
+  }
+
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-4 bg-black p-8 text-foreground">
       <BrainLogo size="lg" />
       <p className="text-sm text-neutral-400">{user.email}</p>
-      <Button variant="outline" onClick={logout} className="cursor-pointer">
+      <Button variant="outline" onClick={handleLogout} className="cursor-pointer">
         <LogOut className="size-4" />
         Sign out
       </Button>
@@ -34,11 +41,14 @@ function ProtectedHome() {
 
 function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/" element={<ProtectedHome />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/" element={<ProtectedHome />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <Toaster />
+    </>
   );
 }
 

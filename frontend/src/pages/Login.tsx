@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { login } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { notify } from "@/lib/notify";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -49,14 +50,18 @@ export default function Login() {
     const trimmedEmail = email.trim();
 
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      const msg = "Enter a valid email address.";
       setFieldError("email");
-      setError("Enter a valid email address.");
+      setError(msg);
+      notify.error(msg);
       return;
     }
 
     if (!password) {
+      const msg = "Enter your password.";
       setFieldError("password");
-      setError("Enter your password.");
+      setError(msg);
+      notify.error(msg);
       return;
     }
 
@@ -67,14 +72,13 @@ export default function Login() {
     try {
       await login(trimmedEmail, password);
       await reload();
+      notify.success("Signed in");
       navigate("/", { replace: true });
     } catch (err) {
+      const fallback = "Authentication failed. Check your credentials and try again.";
       setFieldError("auth");
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Authentication failed. Check your credentials and try again."
-      );
+      setError(err instanceof Error ? err.message : fallback);
+      notify.error(err, fallback);
     } finally {
       setSubmitting(false);
     }
