@@ -52,7 +52,10 @@ export function AppShell({ children }: AppShellProps) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState<boolean>(readInitialCollapsed);
+  const [hoverExpanded, setHoverExpanded] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const isHoverExpanded = collapsed && hoverExpanded;
+  const isSidebarCompact = collapsed && !hoverExpanded;
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -145,6 +148,8 @@ export function AppShell({ children }: AppShellProps) {
   const displayName = user?.name?.trim() || user?.email || "";
   const initial = displayName.charAt(0).toUpperCase() || "?";
 
+  const roleLabel = user?.role ? user.role.replace(/_/g, " ") : "";
+
   function renderNavLinks(isCompact: boolean, onSelect?: () => void) {
     return (
       <nav aria-label="Primary" className="flex flex-col gap-1">
@@ -153,7 +158,7 @@ export function AppShell({ children }: AppShellProps) {
             key={to}
             to={to}
             end={end}
-            title={isCompact ? label : undefined}
+            aria-label={isCompact ? label : undefined}
             onClick={onSelect}
             className={({ isActive }) =>
               cn(
@@ -174,6 +179,7 @@ export function AppShell({ children }: AppShellProps) {
                   />
                 )}
                 <Icon
+                  aria-hidden="true"
                   className={cn(
                     "size-4 shrink-0 transition-colors",
                     isActive
@@ -182,6 +188,14 @@ export function AppShell({ children }: AppShellProps) {
                   )}
                 />
                 {!isCompact && <span className="truncate">{label}</span>}
+                {isCompact && (
+                  <span
+                    role="tooltip"
+                    className="pointer-events-none absolute top-1/2 left-full z-50 ml-3 flex -translate-x-1 -translate-y-1/2 items-center whitespace-nowrap rounded-md border border-white/[0.12] bg-[#141518] px-2.5 py-1.5 text-[12px] leading-none font-medium text-neutral-100 opacity-0 shadow-xl shadow-black/75 transition-all duration-150 before:absolute before:top-1/2 before:-left-[5px] before:size-2 before:-translate-y-1/2 before:rotate-45 before:border-b before:border-l before:border-white/[0.12] before:bg-[#141518] before:content-[''] group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
+                  >
+                    {label}
+                  </span>
+                )}
               </>
             )}
           </NavLink>
@@ -199,7 +213,7 @@ export function AppShell({ children }: AppShellProps) {
     >
       {/* Outer top bar */}
       <header
-        className="shell-enter flex h-14 shrink-0 items-center justify-between gap-4 px-3 sm:px-4"
+        className="shell-enter relative z-30 flex h-14 shrink-0 items-center justify-between gap-4 px-3 sm:px-4"
         style={{ animationDelay: "0ms" }}
       >
         <div className="flex items-center gap-2.5">
@@ -217,13 +231,21 @@ export function AppShell({ children }: AppShellProps) {
           {/* Desktop: logo acts as sidebar collapse/expand toggle */}
           <button
             type="button"
-            onClick={() => setCollapsed((v) => !v)}
+            onClick={() => {
+              setHoverExpanded(false);
+              setCollapsed((v) => !v);
+            }}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="hidden cursor-pointer items-center rounded-lg px-1.5 py-1 transition-colors hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-white/25 focus-visible:outline-none lg:inline-flex"
+            className="group relative hidden cursor-pointer items-center rounded-lg px-1.5 py-1 transition-colors hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-white/25 focus-visible:outline-none lg:inline-flex"
           >
             <BrainLogo size="sm" />
+            <span
+              role="tooltip"
+              className="pointer-events-none absolute top-full left-0 z-50 mt-2 translate-y-0.5 whitespace-nowrap rounded-md border border-white/[0.12] bg-[#141518] px-2.5 py-1.5 text-[11px] leading-none font-medium text-neutral-100 opacity-0 shadow-xl shadow-black/75 transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100"
+            >
+              {collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            </span>
           </button>
 
           {/* Mobile: static logo beside menu button */}
@@ -340,35 +362,20 @@ export function AppShell({ children }: AppShellProps) {
           )}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {user && (
-            <div className="hidden items-center gap-2.5 sm:flex">
+            <div className="flex items-center gap-2.5">
               <span
                 className="flex size-7 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.06] text-xs font-medium text-neutral-200"
                 aria-hidden="true"
               >
                 {initial}
               </span>
-              <span className="max-w-[200px] truncate text-[13px] text-neutral-400">
+              <span className="hidden max-w-[200px] truncate text-[13px] text-neutral-400 sm:inline">
                 {user.email}
               </span>
             </div>
           )}
-
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={loggingOut}
-            onClick={() => void handleLogout()}
-            className="h-8 cursor-pointer rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-[12px] text-neutral-300 hover:border-white/[0.18] hover:bg-white/[0.08] hover:text-white disabled:opacity-60"
-          >
-            {loggingOut ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <LogOut className="size-3.5" />
-            )}
-            {loggingOut ? "Signing out…" : "Sign out"}
-          </Button>
         </div>
       </header>
 
@@ -437,35 +444,102 @@ export function AppShell({ children }: AppShellProps) {
 
       {/* Body row: sidebar + inset rounded-corner workspace box */}
       <div className="flex min-h-0 flex-1">
-        {/* Desktop sidebar */}
+        {/* Desktop sidebar (reserves w-14 when pinned collapsed; floats open on hover) */}
         <aside
           className={cn(
-            "shell-enter hidden shrink-0 flex-col pb-3.5 transition-[width] duration-200 ease-out lg:flex",
-            collapsed ? "w-14 items-center px-2.5" : "w-56 px-3"
+            "shell-enter relative z-20 hidden shrink-0 transition-[width] duration-200 ease-out lg:block",
+            collapsed ? "w-14" : "w-56"
           )}
           style={{ animationDelay: "60ms" }}
         >
-          <div className="flex-1 overflow-y-auto pt-1">
-            {renderNavLinks(collapsed)}
-          </div>
-
           <div
+            onMouseEnter={() => {
+              if (collapsed) setHoverExpanded(true);
+            }}
+            onMouseLeave={() => setHoverExpanded(false)}
             className={cn(
-              "border-t border-white/[0.08] pt-3",
-              collapsed ? "flex justify-center" : "px-2"
+              "flex h-full flex-col pb-3.5 transition-[width,background-color,border-color,box-shadow] duration-200 ease-out",
+              isHoverExpanded
+                ? "absolute inset-y-0 left-0 w-56 border-r border-white/[0.08] bg-black/95 px-3 shadow-2xl shadow-black/75 backdrop-blur-md"
+                : isSidebarCompact
+                  ? "w-14 items-center px-2.5"
+                  : "w-56 px-3"
             )}
           >
-            {collapsed ? (
-              <span
-                className="size-1.5 rounded-full bg-orange-500/80"
-                title="Online"
-                aria-label="Online"
-              />
-            ) : (
-              <p className="truncate font-mono text-[10px] tracking-[0.14em] text-neutral-600 uppercase">
-                {user?.role.replace("_", " ")}
-              </p>
-            )}
+            <div
+              className={cn(
+                "flex-1 pt-1",
+                isSidebarCompact ? "overflow-visible" : "overflow-y-auto"
+              )}
+            >
+              {renderNavLinks(isSidebarCompact)}
+            </div>
+
+            <div
+              className={cn(
+                "border-t border-white/[0.08] pt-3",
+                isSidebarCompact ? "flex flex-col items-center gap-2" : "space-y-2"
+              )}
+            >
+              {isSidebarCompact ? (
+                <>
+                  <div
+                    tabIndex={0}
+                    role="status"
+                    aria-label={roleLabel ? `Signed in as ${roleLabel}` : "Online"}
+                    className="group relative flex size-7 items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/25"
+                  >
+                    <span className="size-1.5 rounded-full bg-orange-500/85" aria-hidden="true" />
+                    <span
+                      role="tooltip"
+                      className="pointer-events-none absolute top-1/2 left-full z-50 ml-3 flex -translate-x-1 -translate-y-1/2 items-center whitespace-nowrap rounded-md border border-white/[0.12] bg-[#141518] px-2.5 py-1.5 font-mono text-[11px] leading-none tracking-[0.06em] text-neutral-100 uppercase opacity-0 shadow-xl shadow-black/75 transition-all duration-150 before:absolute before:top-1/2 before:-left-[5px] before:size-2 before:-translate-y-1/2 before:rotate-45 before:border-b before:border-l before:border-white/[0.12] before:bg-[#141518] before:content-[''] group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
+                    >
+                      {roleLabel || "Online"}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={loggingOut}
+                    onClick={() => void handleLogout()}
+                    aria-label={loggingOut ? "Signing out" : "Sign out"}
+                    className="group relative flex size-9 cursor-pointer items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-white/[0.05] hover:text-white focus-visible:ring-2 focus-visible:ring-white/25 focus-visible:outline-none disabled:opacity-60"
+                  >
+                    {loggingOut ? (
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <LogOut className="size-4" aria-hidden="true" />
+                    )}
+                    <span
+                      role="tooltip"
+                      className="pointer-events-none absolute top-1/2 left-full z-50 ml-3 flex -translate-x-1 -translate-y-1/2 items-center whitespace-nowrap rounded-md border border-white/[0.12] bg-[#141518] px-2.5 py-1.5 text-[12px] leading-none font-medium text-neutral-100 opacity-0 shadow-xl shadow-black/75 transition-all duration-150 before:absolute before:top-1/2 before:-left-[5px] before:size-2 before:-translate-y-1/2 before:rotate-45 before:border-b before:border-l before:border-white/[0.12] before:bg-[#141518] before:content-[''] group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
+                    >
+                      {loggingOut ? "Signing out…" : "Sign out"}
+                    </span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="truncate px-3 font-mono text-[10px] tracking-[0.14em] text-neutral-600 uppercase">
+                    {roleLabel}
+                  </p>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={loggingOut}
+                    onClick={() => void handleLogout()}
+                    className="h-9 w-full cursor-pointer justify-start gap-3 rounded-lg px-3 text-[13px] font-medium text-neutral-400 hover:bg-white/[0.05] hover:text-white disabled:opacity-60"
+                  >
+                    {loggingOut ? (
+                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <LogOut className="size-4" aria-hidden="true" />
+                    )}
+                    {loggingOut ? "Signing out…" : "Sign out"}
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
         </aside>
 
