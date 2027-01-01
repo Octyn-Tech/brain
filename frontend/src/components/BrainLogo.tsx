@@ -46,7 +46,7 @@ export function BrainMark({ className = "size-8" }: BrainMarkProps) {
       {/* Left hemisphere */}
       <path
         d="M15.4 8.8C15.4 5.9 11.4 4.8 9.6 7.8C6.1 8.1 4.2 11.9 5.9 15.2C3.9 18.2 4.8 23.1 8.3 24.5C9.1 28.2 13.4 30.6 15.4 27.6V8.8Z"
-        stroke="#FFFFFF"
+        stroke="currentColor"
         strokeWidth="2.05"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -54,7 +54,7 @@ export function BrainMark({ className = "size-8" }: BrainMarkProps) {
       {/* Left minimal neural folds */}
       <path
         d="M9.6 13.4C11.2 12.1 13.4 12.6 14.3 14.2M9.2 20.4C11.0 19.1 13.3 19.7 14.2 21.5"
-        stroke="#FFFFFF"
+        stroke="currentColor"
         strokeOpacity="0.58"
         strokeWidth="1.65"
         strokeLinecap="round"
@@ -63,7 +63,7 @@ export function BrainMark({ className = "size-8" }: BrainMarkProps) {
       {/* Right hemisphere (exact mirror across x = 18) */}
       <path
         d="M20.6 8.8C20.6 5.9 24.6 4.8 26.4 7.8C29.9 8.1 31.8 11.9 30.1 15.2C32.1 18.2 31.2 23.1 27.7 24.5C26.9 28.2 22.6 30.6 20.6 27.6V8.8Z"
-        stroke="#FFFFFF"
+        stroke="currentColor"
         strokeWidth="2.05"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -71,7 +71,7 @@ export function BrainMark({ className = "size-8" }: BrainMarkProps) {
       {/* Right minimal neural folds */}
       <path
         d="M26.4 13.4C24.8 12.1 22.6 12.6 21.7 14.2M26.8 20.4C25.0 19.1 22.7 19.7 21.8 21.5"
-        stroke="#FFFFFF"
+        stroke="currentColor"
         strokeOpacity="0.58"
         strokeWidth="1.65"
         strokeLinecap="round"
@@ -96,6 +96,7 @@ export function BrainMark({ className = "size-8" }: BrainMarkProps) {
 
 interface BrainLogoProps {
   size?: "sm" | "md" | "lg";
+  tone?: "auto" | "light" | "dark";
   className?: string;
 }
 
@@ -105,12 +106,18 @@ const sizeMap = {
   lg: { mark: "size-10", text: "text-[18px] tracking-[0.3em] -mr-[0.3em]", gap: "gap-3" },
 };
 
-export function BrainLogo({ size = "md", className = "" }: BrainLogoProps) {
+export function BrainLogo({ size = "md", tone = "auto", className = "" }: BrainLogoProps) {
   const s = sizeMap[size];
+  const colorClass =
+    tone === "light"
+      ? "text-white"
+      : tone === "dark"
+        ? "text-neutral-950"
+        : "text-neutral-950 dark:text-white";
   return (
-    <div className={`inline-flex items-center select-none ${s.gap} ${className}`}>
+    <div className={`inline-flex items-center select-none ${s.gap} ${colorClass} ${className}`}>
       <BrainMark className={`${s.mark} shrink-0`} />
-      <span className={`leading-none font-semibold text-white ${s.text}`}>
+      <span className={`leading-none font-semibold ${s.text}`}>
         BRAIN
       </span>
     </div>

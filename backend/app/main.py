@@ -8,7 +8,15 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, get_settings
 from app.deps import get_current_user, get_settings_dep, get_store_dep
-from app.schemas import HealthResponse, LoginRequest, RefreshRequest, TokenPair, UserResponse
+from app.schemas import (
+    HealthResponse,
+    LoginRequest,
+    ProjectCreate,
+    ProjectResponse,
+    RefreshRequest,
+    TokenPair,
+    UserResponse,
+)
 from app.security import create_access_token, create_refresh_token, decode_token, verify_password
 from app.store import UserRecord, UserStore, create_store
 
@@ -124,6 +132,57 @@ def create_app(settings: Settings | None = None, store: UserStore | None = None)
         user_store: Annotated[UserStore, Depends(get_store_dep)],
     ) -> Response:
         user_store.revoke_user_refresh_tokens(current_user.id)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    @application.get(
+        "/api/v1/projects",
+        response_model=list[ProjectResponse],
+        tags=["projects"],
+    )
+    def list_projects(
+        _current_user: Annotated[UserRecord, Depends(get_current_user)],
+        user_store: Annotated[UserStore, Depends(get_store_dep)],
+    ) -> list[ProjectResponse]:
+        return [project.to_response() for project in user_store.list_projects()]
+
+    @application.post(
+        "/api/v1/projects",
+        response_model=ProjectResponse,
+        status_code=status.HTTP_201_CREATED,
+        tags=["projects"],
+    )
+    def create_project(
+        body: ProjectCreate,
+        current_user: Annotated[UserRecord, Depends(get_current_user)],
+        user_store: Annotated[UserStore, Depends(get_store_dep)],
+    ) -> ProjectResponse:
+        if not body.name.strip():
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Project name cannot be empty",
+            )
+        record = user_store.create_project(
+            name=body.name,
+            description=body.description,
+            created_by=current_user.id,
+        )
+        return record.to_response()
+
+    @application.delete(
+        "/api/v1/projects/{project_id}",
+        status_code=status.HTTP_204_NO_CONTENT,
+        tags=["projects"],
+    )
+    def delete_project(
+        project_id: str,
+        _current_user: Annotated[UserRecord, Depends(get_current_user)],
+        user_store: Annotated[UserStore, Depends(get_store_dep)],
+    ) -> Response:
+        if not user_store.delete_project(project_id):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Project not found",
+            )
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     return application

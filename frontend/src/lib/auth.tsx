@@ -136,15 +136,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const isSuperAdmin = roleStr === "super_admin";
     const isAdmin = isSuperAdmin || roleStr === "admin";
 
-    useEffect(() => {
-        const root = document.documentElement;
-        const body = document.body;
-        root.classList.remove("tui-theme");
-        root.classList.add("dark");
-        body.classList.remove("tui-theme");
-        body.classList.add("dark");
-    }, []);
-
     const value = useMemo<AuthState>(
         () => ({
             user,

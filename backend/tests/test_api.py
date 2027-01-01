@@ -177,3 +177,46 @@ def test_production_does_not_seed_bootstrap_admin(tmp_path: Path) -> None:
             json={"email": "admin", "password": "admin"},
         )
         assert res.status_code == 401
+
+
+def test_projects_crud_and_persistence(test_settings: Settings) -> None:
+    with TestClient(create_app(settings=test_settings)) as first_client:
+        assert first_client.get("/api/v1/projects").status_code == 401
+
+        tokens = _login(first_client, "admin@octyn.local", "correct-horse-battery-staple")
+        headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+
+        assert first_client.get("/api/v1/projects", headers=headers).json() == []
+
+        blank = first_client.post(
+            "/api/v1/projects",
+            headers=headers,
+            json={"name": "   ", "description": "bad"},
+        )
+        assert blank.status_code == 422
+
+        created = first_client.post(
+            "/api/v1/projects",
+            headers=headers,
+            json={"name": "Core Fleet", "description": "Primary bare-metal cluster"},
+        )
+        assert created.status_code == 201
+        project = created.json()
+        assert project["name"] == "Core Fleet"
+        assert project["description"] == "Primary bare-metal cluster"
+        assert project["status"] == "active"
+
+    # Restarting app keeps the created project in SQLite
+    with TestClient(create_app(settings=test_settings)) as second_client:
+        headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+        listed = second_client.get("/api/v1/projects", headers=headers)
+        assert listed.status_code == 200
+        assert [p["id"] for p in listed.json()] == [project["id"]]
+
+        deleted = second_client.delete(f"/api/v1/projects/{project['id']}", headers=headers)
+        assert deleted.status_code == 204
+        assert (
+            second_client.delete(f"/api/v1/projects/{project['id']}", headers=headers).status_code
+            == 404
+        )
+        assert second_client.get("/api/v1/projects", headers=headers).json() == []

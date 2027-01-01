@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 
-export type Theme = "tui" | "dark";
+export type Theme = "light" | "dark";
 
 interface ThemeContextType {
     theme: Theme;
@@ -8,34 +8,47 @@ interface ThemeContextType {
     toggleTheme: () => void;
 }
 
+const THEME_STORAGE_KEY = "user_theme";
+
+function readInitialTheme(): Theme {
+    try {
+        const saved = localStorage.getItem(THEME_STORAGE_KEY);
+        if (saved === "light" || saved === "dark") return saved;
+    } catch {
+        // Ignore storage errors (e.g., restricted browsing modes)
+    }
+    return "dark";
+}
+
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-    const [theme, setThemeState] = useState<Theme>("dark");
+    const [theme, setThemeState] = useState<Theme>(readInitialTheme);
 
     const setTheme = (newTheme: Theme) => {
-        // TUI disabled for now; force Obsidian Dark ("dark")
-        const activeTheme = newTheme === "dark" ? "dark" : "dark";
-        setThemeState(activeTheme);
-        localStorage.setItem("user_theme", activeTheme);
+        setThemeState(newTheme);
     };
 
     const toggleTheme = () => {
-        // Single active theme: Obsidian Dark
-        setTheme("dark");
+        setThemeState((prev) => (prev === "dark" ? "light" : "dark"));
     };
 
     useEffect(() => {
         const root = document.documentElement;
         const body = document.body;
 
-        root.classList.remove("tui-theme", "light", "nido-light", "nido-dark");
-        body.classList.remove("tui-theme", "light", "nido-light", "nido-dark");
+        root.classList.remove("tui-theme", "light", "dark", "nido-light", "nido-dark");
+        body.classList.remove("tui-theme", "light", "dark", "nido-light", "nido-dark");
 
-        root.classList.add("dark");
-        body.classList.add("dark");
+        root.classList.add(theme);
+        body.classList.add(theme);
+        root.style.colorScheme = theme;
 
-        localStorage.setItem("user_theme", "dark");
+        try {
+            localStorage.setItem(THEME_STORAGE_KEY, theme);
+        } catch {
+            // Ignore storage errors
+        }
     }, [theme]);
 
     return (
@@ -51,4 +64,30 @@ export function useTheme() {
         throw new Error("useTheme must be used within a ThemeProvider");
     }
     return context;
+}
+
+function readSystemTheme(): Theme {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+        return "dark";
+    }
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+export function useSystemTheme(): Theme {
+    const [systemTheme, setSystemTheme] = useState<Theme>(readSystemTheme);
+
+    useEffect(() => {
+        if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+            return;
+        }
+        const media = window.matchMedia("(prefers-color-scheme: dark)");
+        const handleChange = (e: MediaQueryListEvent) => {
+            setSystemTheme(e.matches ? "dark" : "light");
+        };
+        setSystemTheme(media.matches ? "dark" : "light");
+        media.addEventListener("change", handleChange);
+        return () => media.removeEventListener("change", handleChange);
+    }, []);
+
+    return systemTheme;
 }

@@ -86,6 +86,21 @@ export interface Site {
     updated_at: string;
 }
 
+export interface Project {
+    id: string;
+    name: string;
+    description: string;
+    status: "active" | "archived";
+    created_by?: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface ProjectCreate {
+    name: string;
+    description?: string;
+}
+
 export interface Server {
     id: string;
     site_id: string;

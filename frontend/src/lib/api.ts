@@ -1,4 +1,4 @@
-import type { User } from "@/lib/types";
+import type { Project, ProjectCreate, User } from "@/lib/types";
 
 /**
  * Single source of truth for all API configuration, endpoint paths,
@@ -27,6 +27,11 @@ export const API_ENDPOINTS = {
     refresh: "/auth/refresh",
     me: "/auth/me",
     logout: "/auth/logout",
+  },
+  projects: {
+    list: "/projects",
+    create: "/projects",
+    delete: (id: string) => `/projects/${encodeURIComponent(id)}`,
   },
 } as const;
 
@@ -184,4 +189,34 @@ export async function fetchCurrentUser(): Promise<User> {
 
 export async function logoutRequest(): Promise<void> {
   await apiFetch<void>(API_ENDPOINTS.auth.logout, { method: "POST" });
+}
+
+/* ==================== Projects API ==================== */
+
+export const PROJECTS_CHANGED_EVENT = "brain:projects-changed";
+
+function notifyProjectsChanged() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(PROJECTS_CHANGED_EVENT));
+  }
+}
+
+export async function listProjects(): Promise<Project[]> {
+  return apiFetch<Project[]>(API_ENDPOINTS.projects.list);
+}
+
+export async function createProject(payload: ProjectCreate): Promise<Project> {
+  const created = await apiFetch<Project>(API_ENDPOINTS.projects.create, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  notifyProjectsChanged();
+  return created;
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  await apiFetch<void>(API_ENDPOINTS.projects.delete(id), {
+    method: "DELETE",
+  });
+  notifyProjectsChanged();
 }

@@ -7,7 +7,7 @@ from typing import Protocol
 from uuid import uuid4
 
 from app.config import Settings
-from app.schemas import Role, UserResponse
+from app.schemas import ProjectResponse, ProjectStatus, Role, UserResponse
 from app.security import hash_password
 
 _SCHEMA_SQL = """
@@ -29,6 +29,19 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
 
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user_id
     ON refresh_tokens(user_id);
+
+CREATE TABLE IF NOT EXISTS projects (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'archived')),
+    created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_projects_created_at
+    ON projects(created_at DESC);
 """
 
 
@@ -53,12 +66,43 @@ class UserRecord:
         )
 
 
+@dataclass(slots=True)
+class ProjectRecord:
+    id: str
+    name: str
+    description: str
+    status: ProjectStatus
+    created_by: str | None
+    created_at: str
+    updated_at: str
+
+    def to_response(self) -> ProjectResponse:
+        return ProjectResponse(
+            id=self.id,
+            name=self.name,
+            description=self.description,
+            status=self.status,
+            created_by=self.created_by,
+            created_at=self.created_at,
+            updated_at=self.updated_at,
+        )
+
+
 class UserStore(Protocol):
     def get_by_email(self, email: str) -> UserRecord | None: ...
     def get_by_id(self, user_id: str) -> UserRecord | None: ...
     def register_refresh_token(self, user_id: str, jti: str) -> None: ...
     def consume_refresh_token(self, user_id: str, jti: str) -> bool: ...
     def revoke_user_refresh_tokens(self, user_id: str) -> None: ...
+    def list_projects(self) -> list[ProjectRecord]: ...
+    def create_project(
+        self,
+        *,
+        name: str,
+        description: str = "",
+        created_by: str | None = None,
+    ) -> ProjectRecord: ...
+    def delete_project(self, project_id: str) -> bool: ...
     def ping(self) -> None: ...
     def close(self) -> None: ...
 
@@ -165,6 +209,67 @@ class SQLiteUserStore:
     def revoke_user_refresh_tokens(self, user_id: str) -> None:
         with self._lock, self._conn:
             self._conn.execute("DELETE FROM refresh_tokens WHERE user_id = ?", (user_id,))
+
+    @staticmethod
+    def _row_to_project(row: sqlite3.Row) -> ProjectRecord:
+        return ProjectRecord(
+            id=row["id"],
+            name=row["name"],
+            description=row["description"],
+            status=row["status"],
+            created_by=row["created_by"],
+            created_at=row["created_at"],
+            updated_at=row["updated_at"],
+        )
+
+    def list_projects(self) -> list[ProjectRecord]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM projects ORDER BY created_at DESC"
+            ).fetchall()
+        return [self._row_to_project(row) for row in rows]
+
+    def create_project(
+        self,
+        *,
+        name: str,
+        description: str = "",
+        created_by: str | None = None,
+    ) -> ProjectRecord:
+        now = datetime.now(UTC).isoformat()
+        record = ProjectRecord(
+            id=uuid4().hex,
+            name=name.strip(),
+            description=description.strip(),
+            status="active",
+            created_by=created_by,
+            created_at=now,
+            updated_at=now,
+        )
+        with self._lock, self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO projects (
+                    id, name, description, status, created_by, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    record.id,
+                    record.name,
+                    record.description,
+                    record.status,
+                    record.created_by,
+                    record.created_at,
+                    record.updated_at,
+                ),
+            )
+        return record
+
+    def delete_project(self, project_id: str) -> bool:
+        with self._lock, self._conn:
+            cur = self._conn.execute("DELETE FROM projects WHERE id = ?", (project_id,))
+        return cur.rowcount == 1
 
     def ping(self) -> None:
         with self._lock:
