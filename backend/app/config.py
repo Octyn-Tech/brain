@@ -27,8 +27,8 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 7
 
     # Optional local bootstrap user (ignored when app_env == "production")
-    bootstrap_admin_email: str = "admin@octyn.local"
-    bootstrap_admin_password: str = "admin12345"
+    bootstrap_admin_email: str = "admin"
+    bootstrap_admin_password: str = "admin"
     bootstrap_admin_name: str = "Local Admin"
 
     @property

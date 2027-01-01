@@ -97,9 +97,9 @@ export default function Login() {
     e.preventDefault();
     const trimmedEmail = email.trim();
 
-    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    if (!trimmedEmail) {
       setFieldError("email");
-      notify.error("Enter a valid email address.");
+      notify.error("Enter your username or email.");
       return;
     }
 
@@ -357,15 +357,15 @@ export default function Login() {
                   htmlFor="email"
                   className="text-[13px] font-medium text-neutral-200"
                 >
-                  Email address
+                  Username or email
                 </Label>
                 <Input
                   id="email"
-                  type="email"
-                  inputMode="email"
-                  autoComplete="email"
+                  type="text"
+                  inputMode="text"
+                  autoComplete="username"
                   spellCheck={false}
-                  placeholder="name@company.com"
+                  placeholder="admin"
                   value={email}
                   aria-invalid={fieldError === "email" || fieldError === "auth"}
                   onChange={(e) => {

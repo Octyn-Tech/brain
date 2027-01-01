@@ -72,7 +72,7 @@ def create_app(settings: Settings | None = None, store: UserStore | None = None)
         if user is None or not verify_password(body.password, user.password_hash):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid email or password",
+                detail="Invalid username or password",
             )
         return _issue_token_pair(user, cfg, user_store)
 

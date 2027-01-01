@@ -61,13 +61,23 @@ def test_login_and_me(client: TestClient) -> None:
     assert data["role"] == "super_admin"
 
 
+def test_default_bootstrap_admin_credentials(tmp_path: Path) -> None:
+    settings = Settings(
+        app_env="development",
+        sqlite_db_path=str(tmp_path / "dev.db"),
+    )
+    with TestClient(create_app(settings=settings)) as dev_client:
+        tokens = _login(dev_client, "admin", "admin")
+        assert "access_token" in tokens
+
+
 def test_login_invalid_credentials(client: TestClient) -> None:
     res = client.post(
         "/api/v1/auth/login",
         json={"email": "admin@octyn.local", "password": "wrong-password"},
     )
     assert res.status_code == 401
-    assert res.json()["detail"] == "Invalid email or password"
+    assert res.json()["detail"] == "Invalid username or password"
 
 
 def test_me_requires_valid_access_token(client: TestClient) -> None:
@@ -164,6 +174,6 @@ def test_production_does_not_seed_bootstrap_admin(tmp_path: Path) -> None:
     with TestClient(create_app(settings=settings)) as prod_client:
         res = prod_client.post(
             "/api/v1/auth/login",
-            json={"email": "admin@octyn.local", "password": "admin12345"},
+            json={"email": "admin", "password": "admin"},
         )
         assert res.status_code == 401
