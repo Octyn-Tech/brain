@@ -1,0 +1,153 @@
+name: Deploy Backend to GCP VM
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "backend-deploy"
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Backend Check (uv)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      has_project: ${{ steps.detect.outputs.has_project }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Detect Python project
+        id: detect
+        run: |
+          if [ -f backend/pyproject.toml ]; then
+            echo "has_project=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_project=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::backend/pyproject.toml not found yet — skipping backend checks and deploy."
+          fi
+
+      - name: Setup uv
+        if: steps.detect.outputs.has_project == 'true'
+        uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+
+      - name: Sync dependencies
+        if: steps.detect.outputs.has_project == 'true'
+        working-directory: backend
+        run: uv sync --locked --dev
+
+      - name: Run tests (if present)
+        if: steps.detect.outputs.has_project == 'true'
+        working-directory: backend
+        run: |
+          if [ -d tests ] && [ -n "$(ls -A tests 2>/dev/null)" ]; then
+            uv run pytest
+          else
+            echo "No tests directory yet — skipping pytest."
+          fi
+
+  deploy:
+    name: Deploy to brain-server
+    needs: check
+    if: needs.check.outputs.has_project == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DEPLOY_DIR: /opt/brain/backend
+      ENV_FILE: /opt/brain/.env
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Configure SSH
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$VM_HOST" || { echo "::error::Missing secret VM_HOST"; exit 1; }
+          test -n "$VM_USER" || { echo "::error::Missing secret VM_USER"; exit 1; }
+          test -n "$VM_SSH_KEY" || { echo "::error::Missing secret VM_SSH_KEY"; exit 1; }
+
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+
+          if [ -n "$VM_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -T 10 -H "$VM_HOST" >> ~/.ssh/known_hosts
+          fi
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Sync backend files to VM
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/id_deploy -o BatchMode=yes "${VM_USER}@${VM_HOST}" \
+            "mkdir -p ${DEPLOY_DIR}"
+          rsync -az --delete \
+            --exclude='.venv' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='__pycache__' \
+            --exclude='.pytest_cache' \
+            --exclude='.ruff_cache' \
+            --exclude='.git' \
+            -e "ssh -i ~/.ssh/id_deploy -o BatchMode=yes" \
+            backend/ "${VM_USER}@${VM_HOST}:${DEPLOY_DIR}/"
+
+      - name: Rebuild and restart Docker Compose stack
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/id_deploy -o BatchMode=yes "${VM_USER}@${VM_HOST}" \
+            "DEPLOY_DIR='${DEPLOY_DIR}' ENV_FILE='${ENV_FILE}' bash -s" <<'REMOTE'
+          set -euo pipefail
+          test -f "$ENV_FILE" || {
+            echo "Missing $ENV_FILE on VM. Copy backend/.env.example to $ENV_FILE and fill in real values." >&2
+            exit 1
+          }
+          cd "$DEPLOY_DIR"
+          BACKEND_ENV_FILE="$ENV_FILE" docker compose --env-file "$ENV_FILE" up -d --build --remove-orphans
+
+          # Wait for the API health endpoint on localhost
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:8000/health >/dev/null; then
+              echo "Health check passed on attempt $i."
+              docker image prune -f >/dev/null || true
+              exit 0
+            fi
+            sleep 3
+          done
+
+          echo "Health check failed — recent API logs:" >&2
+          BACKEND_ENV_FILE="$ENV_FILE" docker compose --env-file "$ENV_FILE" logs --tail=50 api >&2
+          exit 1
+          REMOTE
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/id_deploy
