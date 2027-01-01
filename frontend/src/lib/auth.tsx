@@ -21,11 +21,15 @@ import type { User } from "@/lib/types";
 interface AuthState {
     user: User | null;
     loading: boolean;
+    loggingOut: boolean;
     isAdmin: boolean;
     isSuperAdmin: boolean;
     reload: () => Promise<void>;
-    logout: () => void;
+    logout: () => Promise<void>;
 }
+
+const LOGOUT_ANIMATION_MS = 280;
+const LOGOUT_REQUEST_TIMEOUT_MS = 600;
 
 const AuthContext = createContext<AuthState | null>(null);
 
@@ -48,6 +52,7 @@ function getTokenExpiry(): number | null {
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(!!getToken());
+    const [loggingOut, setLoggingOut] = useState(false);
     const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const performRefresh = useCallback(async () => {
@@ -104,16 +109,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, [reload]);
 
     const logout = useCallback(async () => {
-        try {
-            await logoutRequest();
-        } catch {
+        if (loggingOut) return;
+        setLoggingOut(true);
+
+        const requestPromise = logoutRequest().catch(() => {
             // Ignore network errors during logout
+        });
+        const animationWait = new Promise<void>((resolve) => {
+            setTimeout(resolve, LOGOUT_ANIMATION_MS);
+        });
+        const requestCap = new Promise<void>((resolve) => {
+            setTimeout(resolve, LOGOUT_REQUEST_TIMEOUT_MS);
+        });
+
+        try {
+            await Promise.all([animationWait, Promise.race([requestPromise, requestCap])]);
         } finally {
             if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
             clearTokens();
             setUser(null);
+            setLoggingOut(false);
         }
-    }, []);
+    }, [loggingOut]);
 
     const roleStr = user?.role ? String(user.role).toLowerCase() : "";
     const isSuperAdmin = roleStr === "super_admin";
@@ -132,12 +149,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         () => ({
             user,
             loading,
+            loggingOut,
             isAdmin,
             isSuperAdmin,
             reload,
             logout,
         }),
-        [user, loading, isAdmin, isSuperAdmin, reload, logout]
+        [user, loading, loggingOut, isAdmin, isSuperAdmin, reload, logout]
     );
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useState,
   type FormEvent,
   type KeyboardEvent,
@@ -7,6 +8,7 @@ import { Navigate, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   ArrowUpRight,
+  Check,
   Eye,
   EyeOff,
   Loader2,
@@ -21,6 +23,52 @@ import { login } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { notify } from "@/lib/notify";
 
+const HERO_WORDS = ["clarity.", "open source.", "all."] as const;
+
+function RotatingWord() {
+  const [wordIndex, setWordIndex] = useState(0);
+  const [text, setText] = useState<string>(HERO_WORDS[0]);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) return;
+
+    const current = HERO_WORDS[wordIndex];
+    let delay = isDeleting ? 40 : 75;
+
+    if (!isDeleting && text === current) {
+      delay = 1800;
+    } else if (isDeleting && text === "") {
+      delay = 280;
+    }
+
+    const timer = window.setTimeout(() => {
+      if (!isDeleting && text === current) {
+        setIsDeleting(true);
+      } else if (isDeleting && text === "") {
+        setIsDeleting(false);
+        setWordIndex((i) => (i + 1) % HERO_WORDS.length);
+      } else if (isDeleting) {
+        setText(current.slice(0, text.length - 1));
+      } else {
+        setText(current.slice(0, text.length + 1));
+      }
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+  }, [text, isDeleting, wordIndex]);
+
+  return (
+    <span className="inline-flex items-baseline whitespace-nowrap" aria-hidden="true">
+      <span>{text}</span>
+      <span className="animate-terminal-blink ml-0.5 inline-block h-[0.86em] w-[2px] translate-y-[0.08em] bg-orange-400" />
+    </span>
+  );
+}
+
 export default function Login() {
   const navigate = useNavigate();
   const { user, loading, reload } = useAuth();
@@ -31,8 +79,9 @@ export default function Login() {
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [fieldError, setFieldError] = useState<"email" | "password" | "auth" | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [succeeded, setSucceeded] = useState(false);
 
-  if (!loading && user) {
+  if (!loading && user && !succeeded) {
     return <Navigate to="/" replace />;
   }
 
@@ -65,10 +114,13 @@ export default function Login() {
 
     try {
       await login(trimmedEmail, password);
+      setSucceeded(true);
+      await new Promise((resolve) => setTimeout(resolve, 300));
       await reload();
       notify.success("Signed in");
       navigate("/", { replace: true });
     } catch (err) {
+      setSucceeded(false);
       setFieldError("auth");
       notify.error(
         err,
@@ -82,7 +134,11 @@ export default function Login() {
   const year = new Date().getFullYear();
 
   return (
-    <div className="relative grid min-h-svh w-full bg-black text-white lg:grid-cols-[1.1fr_1fr]">
+    <div
+      className={`relative grid min-h-svh w-full bg-black text-white lg:grid-cols-[1.1fr_1fr] ${
+        succeeded ? "auth-exit pointer-events-none" : ""
+      }`}
+    >
       {/* Top viewport hairline spanning both panels */}
       <div
         className="pointer-events-none absolute inset-x-0 top-0 z-20 h-px bg-gradient-to-r from-orange-500/35 via-white/[0.12] to-transparent"
@@ -137,10 +193,16 @@ export default function Login() {
               </span>
             </div>
 
-            <h2 className="text-[clamp(2.2rem,3.3vw,3.1rem)] leading-[1.09] font-medium tracking-[-0.038em] text-white">
+            <h2
+              className="text-[clamp(2.2rem,3.3vw,3.1rem)] leading-[1.09] font-medium tracking-[-0.038em] text-white"
+              aria-label="Built for bare-metal. Engineered for clarity, open source, and all."
+            >
               Built for bare-metal.
               <span className="mt-1 block text-neutral-500">
-                Engineered for clarity.
+                Engineered for
+                <span className="block min-h-[1.09em]">
+                  <RotatingWord />
+                </span>
               </span>
             </h2>
 
@@ -186,6 +248,38 @@ export default function Login() {
               </svg>
               <span>GitHub Pages</span>
               <ArrowUpRight className="size-3 shrink-0 text-neutral-600 transition-all duration-150 group-hover:translate-x-[1px] group-hover:-translate-y-[1px] group-hover:text-neutral-300" />
+            </a>
+
+            <a
+              href="https://cloud.google.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group inline-flex h-7 items-center gap-2 rounded-md border border-white/[0.09] bg-white/[0.025] px-2.5 text-[12px] leading-none font-medium text-neutral-300 transition-all duration-150 hover:border-sky-400/35 hover:bg-sky-500/[0.07] hover:text-white focus-visible:border-sky-400/50 focus-visible:ring-2 focus-visible:ring-sky-400/20 focus-visible:outline-none"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="size-3.5 shrink-0"
+                aria-hidden="true"
+              >
+                <path
+                  fill="#EA4335"
+                  d="M15.16 8.39h.75l2.14-2.14.11-.9A9.01 9.01 0 0 0 3.31 9.61c.33-.23.75-.17.99.13l4.26-.7a.64.64 0 0 1 .48-.12 5.38 5.38 0 0 1 6.12-.53Z"
+                />
+                <path
+                  fill="#4285F4"
+                  d="M20.69 9.61a9.03 9.03 0 0 0-2.72-4.26l-3.01 3.01a5.39 5.39 0 0 1 1.98 4.28v.54a2.69 2.69 0 0 1 0 5.38H11.5l-.54.54v3.23l.54.54h5.44a6.99 6.99 0 0 0 3.75-13.26Z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M6.06 22.87H11.5v-4.31H6.06a2.67 2.67 0 0 1-1.11-.24l-.76.23-2.16 2.15-.19.73a6.95 6.95 0 0 0 4.22 1.44Z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M6.06 8.88a7 7 0 0 0-4.22 12.55l3.12-3.11a2.69 2.69 0 1 1 3.56-3.56l3.11-3.12A6.97 6.97 0 0 0 6.06 8.88Z"
+                />
+              </svg>
+              <span>Google Cloud</span>
+              <ArrowUpRight className="size-3 shrink-0 text-neutral-600 transition-all duration-150 group-hover:translate-x-[1px] group-hover:-translate-y-[1px] group-hover:text-sky-300" />
             </a>
 
             <a
@@ -337,10 +431,15 @@ export default function Login() {
               <div className="pt-2">
                 <Button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || succeeded}
                   className="group h-11 w-full cursor-pointer rounded-lg bg-white text-[14px] font-medium text-black transition-all duration-150 hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.99] disabled:opacity-60"
                 >
-                  {submitting ? (
+                  {succeeded ? (
+                    <>
+                      <Check className="size-4" />
+                      Signed in
+                    </>
+                  ) : submitting ? (
                     <>
                       <Loader2 className="size-4 animate-spin" />
                       Signing in…

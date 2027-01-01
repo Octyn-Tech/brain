@@ -276,12 +276,76 @@ body {
   animation: login-ambient-breathe 9s ease-in-out infinite;
 }
 
+@keyframes auth-fade-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+
+@keyframes shell-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.988);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.auth-exit {
+  animation: auth-fade-out 0.28s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.shell-enter {
+  animation: login-fade-up 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.shell-panel-enter {
+  animation: shell-panel-in 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
 
   .login-enter,
-  .login-ambient {
+  .login-ambient,
+  .auth-exit,
+  .shell-enter,
+  .shell-panel-enter,
+  .animate-terminal-blink {
     animation: none;
   }
+}
+
+/* Single close cross positioned cleanly inside the right edge of toasts */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"].cn-toast {
+  padding-right: 2.5rem;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button].cn-toast-close {
+  left: auto;
+  right: 0.625rem;
+  top: 50%;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: #737373;
+  transform: translateY(-50%);
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button].cn-toast-close:hover {
+  border: 0;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
 }
 
 ::-webkit-scrollbar {
@@ -570,18 +634,18 @@ body.tui-theme ::-webkit-scrollbar-thumb {
 @keyframes terminal-blink {
 
   0%,
-  50% {
+  49% {
     opacity: 1;
   }
 
-  51%,
+  50%,
   100% {
     opacity: 0;
   }
 }
 
 .animate-terminal-blink {
-  animation: terminal-blink 1s steps(2, jump-none) infinite;
+  animation: terminal-blink 1s step-end infinite;
 }
 
 /* Checkbox Inputs in TUI Theme */

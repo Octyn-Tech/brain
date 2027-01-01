@@ -1,11 +1,12 @@
 import type { CSSProperties } from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 import {
+  CircleAlertIcon,
   CircleCheckIcon,
   InfoIcon,
   TriangleAlertIcon,
-  OctagonXIcon,
   Loader2Icon,
+  XIcon,
 } from "lucide-react";
 import { useTheme } from "@/lib/theme";
 
@@ -25,8 +26,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
         success: <CircleCheckIcon className="size-4 text-emerald-400" />,
         info: <InfoIcon className="size-4 text-neutral-300" />,
         warning: <TriangleAlertIcon className="size-4 text-orange-400" />,
-        error: <OctagonXIcon className="size-4 text-red-400" />,
+        error: <CircleAlertIcon className="size-4 text-red-400" />,
         loading: <Loader2Icon className="size-4 animate-spin text-orange-400" />,
+        close: <XIcon className="size-3.5" />,
       }}
       style={
         {
@@ -55,8 +57,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
             "cn-toast font-sans shadow-2xl shadow-black/80 backdrop-blur-md",
           title: "text-[13px] font-medium leading-snug",
           description: "text-[12px] text-neutral-400 leading-relaxed",
-          closeButton:
-            "!border-white/12 !bg-[#111111] !text-neutral-400 hover:!bg-[#1a1a1a] hover:!text-white",
+          closeButton: "cn-toast-close",
         },
       }}
       {...props}
